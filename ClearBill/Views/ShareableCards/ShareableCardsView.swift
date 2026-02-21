@@ -4,6 +4,8 @@ import SwiftData
 struct ShareableCardsView: View {
     @Query private var savingsEntries: [SavingsEntry]
     @Query private var bills: [Bill]
+    @State private var shareImage: UIImage?
+    @State private var showShareSheet = false
 
     private var totalSavings: Double { savingsEntries.reduce(0) { $0 + $1.savingsAmount } }
     private var totalErrors: Int { bills.reduce(0) { $0 + $1.errorCount } }
@@ -12,19 +14,35 @@ struct ShareableCardsView: View {
         ScrollView {
             VStack(spacing: 20) {
                 Text("Share Your Wins").font(.headline)
-                Text("Tap a card to share it").font(.caption).foregroundStyle(.secondary)
+                Text("Tap a card to share as an image").font(.caption).foregroundStyle(.secondary)
 
-                savingsCard
-                didYouKnowCard
-                billCheckedCard
+                Button { shareCardAsImage(savingsCardContent) } label: { savingsCardContent }
+                Button { shareCardAsImage(didYouKnowCardContent) } label: { didYouKnowCardContent }
+                Button { shareCardAsImage(billCheckedCardContent) } label: { billCheckedCardContent }
             }
             .padding()
         }
         .navigationTitle("Shareable Cards")
+        .sheet(isPresented: $showShareSheet) {
+            if let img = shareImage {
+                ShareSheetView(items: [img])
+            }
+        }
     }
 
-    private var savingsCard: some View {
-        let card = VStack(spacing: 12) {
+    // m8: Render card as branded image
+    @MainActor
+    private func shareCardAsImage<V: View>(_ view: V) {
+        let renderer = ImageRenderer(content: view.frame(width: 350).padding(16))
+        renderer.scale = 3
+        if let uiImage = renderer.uiImage {
+            shareImage = uiImage
+            showShareSheet = true
+        }
+    }
+
+    private var savingsCardContent: some View {
+        VStack(spacing: 12) {
             Text("I Saved").font(.headline).foregroundStyle(.white.opacity(0.8))
             Text("$\(String(format: "%.0f", totalSavings))").font(.system(size: 48, weight: .black)).foregroundStyle(.white)
             Text("on my medical bills").font(.subheadline).foregroundStyle(.white.opacity(0.8))
@@ -35,14 +53,10 @@ struct ShareableCardsView: View {
         .padding(32)
         .background(ClearBillTheme.tealGradient)
         .clipShape(RoundedRectangle(cornerRadius: 20))
-
-        return ShareLink(item: "I saved $\(String(format: "%.0f", totalSavings)) on my medical bills using ClearBill! Check your bills for errors too.") {
-            card
-        }
     }
 
-    private var didYouKnowCard: some View {
-        let card = VStack(spacing: 12) {
+    private var didYouKnowCardContent: some View {
+        VStack(spacing: 12) {
             Text("Did You Know?").font(.title3.bold()).foregroundStyle(.white)
             Text("80% of medical bills contain errors").font(.system(size: 24, weight: .bold)).foregroundStyle(.white)
             Text("I check mine with ClearBill").font(.subheadline).foregroundStyle(.white.opacity(0.8))
@@ -53,14 +67,10 @@ struct ShareableCardsView: View {
         .padding(32)
         .background(LinearGradient(colors: [ClearBillTheme.deepNavy, Color(hex: "1E293B")], startPoint: .topLeading, endPoint: .bottomTrailing))
         .clipShape(RoundedRectangle(cornerRadius: 20))
-
-        return ShareLink(item: "Did you know 80% of medical bills contain errors? I check mine with ClearBill.") {
-            card
-        }
     }
 
-    private var billCheckedCard: some View {
-        let card = VStack(spacing: 12) {
+    private var billCheckedCardContent: some View {
+        VStack(spacing: 12) {
             Image(systemName: "checkmark.circle.fill").font(.system(size: 40)).foregroundStyle(ClearBillTheme.trustTeal)
             Text("Bill Checked ✅").font(.title3.bold())
             Text("\(totalErrors) errors found → $\(String(format: "%.0f", totalSavings)) saved").font(.headline).foregroundStyle(ClearBillTheme.savingsGreen)
@@ -73,9 +83,14 @@ struct ShareableCardsView: View {
         .background(Color(.systemBackground))
         .clipShape(RoundedRectangle(cornerRadius: 20))
         .shadow(color: .black.opacity(0.1), radius: 8)
-
-        return ShareLink(item: "Just checked my medical bills: \(totalErrors) errors found, $\(String(format: "%.0f", totalSavings)) saved with ClearBill!") {
-            card
-        }
     }
+}
+
+// m8: UIKit share sheet wrapper
+struct ShareSheetView: UIViewControllerRepresentable {
+    let items: [Any]
+    func makeUIViewController(context: Context) -> UIActivityViewController {
+        UIActivityViewController(activityItems: items, applicationActivities: nil)
+    }
+    func updateUIViewController(_ uiViewController: UIActivityViewController, context: Context) {}
 }

@@ -75,6 +75,25 @@ struct BillDetailView: View {
                 HStack {
                     Image(systemName: "calendar").foregroundStyle(ClearBillTheme.warningAmber)
                     Text("Due: \(due, style: .date)").font(.subheadline)
+                    Spacer()
+                    // M8: Schedule reminders button
+                    Button {
+                        NotificationService.requestPermission()
+                        for daysBefore in [30, 14, 7, 3, 1] {
+                            NotificationService.scheduleBillReminder(
+                                billId: bill.id,
+                                providerName: bill.providerName,
+                                amount: bill.patientResponsibility,
+                                dueDate: due,
+                                daysBefore: daysBefore
+                            )
+                        }
+                    } label: {
+                        Label("Set Reminders", systemImage: "bell.badge")
+                            .font(.caption)
+                    }
+                    .buttonStyle(.bordered)
+                    .tint(ClearBillTheme.warningAmber)
                 }
             }
         }

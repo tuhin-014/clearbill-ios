@@ -1,12 +1,24 @@
 import SwiftUI
 import SwiftData
 
+// M2/m10: Filter enum for dashboard including hasErrors and paid
+enum BillFilter: String, CaseIterable {
+    case all = "All"
+    case new = "New"
+    case reviewed = "Reviewed"
+    case disputed = "Disputed"
+    case resolved = "Resolved"
+    case paid = "Paid"
+    case hasErrors = "Has Errors"
+}
+
 struct DashboardView: View {
     @Query(sort: \Bill.createdAt, order: .reverse) private var bills: [Bill]
-    @State private var filterStatus: BillStatus?
+    @State private var billFilter: BillFilter = .all
     @State private var sortOption: SortOption = .newest
     @State private var showDeleteConfirm = false
     @State private var billToDelete: Bill?
+    @State private var showAddBill = false
 
     enum SortOption: String, CaseIterable { case newest = "Newest", oldest = "Oldest", highestAmount = "Highest Amount", mostErrors = "Most Errors" }
 
@@ -15,8 +27,14 @@ struct DashboardView: View {
 
     private var filteredBills: [Bill] {
         var result = bills
-        if let fs = filterStatus {
-            result = result.filter { $0.status == fs }
+        switch billFilter {
+        case .all: break
+        case .new: result = result.filter { $0.status == .new }
+        case .reviewed: result = result.filter { $0.status == .reviewed }
+        case .disputed: result = result.filter { $0.status == .disputed }
+        case .resolved: result = result.filter { $0.status == .resolved }
+        case .paid: result = result.filter { $0.status == .paid }
+        case .hasErrors: result = result.filter { $0.errorCount > 0 }
         }
         switch sortOption {
         case .newest: return result.sorted { $0.createdAt > $1.createdAt }
@@ -27,25 +45,40 @@ struct DashboardView: View {
     }
 
     var body: some View {
-        ScrollView {
-            VStack(spacing: 16) {
-                savingsSummaryCard
-                quickStatsRow
-                filterBar
-                if filteredBills.isEmpty {
-                    emptyState
-                } else {
-                    billsList
+        ZStack(alignment: .bottomTrailing) {
+            ScrollView {
+                VStack(spacing: 16) {
+                    savingsSummaryCard
+                    quickStatsRow
+                    filterBar
+                    if filteredBills.isEmpty {
+                        emptyState
+                    } else {
+                        billsList
+                    }
                 }
+                .padding()
             }
-            .padding()
-        }
-        .navigationTitle("ClearBill")
-        .alert("Delete Bill?", isPresented: $showDeleteConfirm) {
-            Button("Delete", role: .destructive) {
-                if let b = billToDelete { deleteBill(b) }
+            .navigationTitle("ClearBill")
+            .alert("Delete Bill?", isPresented: $showDeleteConfirm) {
+                Button("Delete", role: .destructive) {
+                    if let b = billToDelete { deleteBill(b) }
+                }
+                Button("Cancel", role: .cancel) { }
             }
-            Button("Cancel", role: .cancel) { }
+
+            // m2: Floating action button
+            NavigationLink(destination: AddBillView { }) {
+                Image(systemName: "plus")
+                    .font(.title2.bold())
+                    .foregroundStyle(.white)
+                    .frame(width: 56, height: 56)
+                    .background(ClearBillTheme.trustTeal)
+                    .clipShape(Circle())
+                    .shadow(color: ClearBillTheme.trustTeal.opacity(0.4), radius: 8, y: 4)
+            }
+            .padding(.trailing, 20)
+            .padding(.bottom, 20)
         }
     }
 
@@ -97,12 +130,11 @@ struct DashboardView: View {
     private var filterBar: some View {
         HStack {
             Menu {
-                Button("All") { filterStatus = nil }
-                ForEach([BillStatus.new, .reviewed, .disputed, .resolved], id: \.self) { s in
-                    Button(s.rawValue) { filterStatus = s }
+                ForEach(BillFilter.allCases, id: \.self) { f in
+                    Button(f.rawValue) { billFilter = f }
                 }
             } label: {
-                Label(filterStatus?.rawValue ?? "All", systemImage: "line.3.horizontal.decrease.circle")
+                Label(billFilter.rawValue, systemImage: "line.3.horizontal.decrease.circle")
                     .font(.subheadline)
             }
             Spacer()

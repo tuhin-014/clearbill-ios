@@ -9,6 +9,16 @@ struct ContentView: View {
 
     private var profile: UserProfile? { profiles.first }
 
+    // M9: Compute preferred color scheme from theme
+    private var preferredColorScheme: ColorScheme? {
+        guard let profile else { return nil }
+        switch profile.theme {
+        case .light: return .light
+        case .dark: return .dark
+        case .system: return nil
+        }
+    }
+
     var body: some View {
         Group {
             if profile?.onboardingCompletedAt == nil {
@@ -19,6 +29,7 @@ struct ContentView: View {
                 mainTabView
             }
         }
+        .preferredColorScheme(preferredColorScheme)
         .onAppear {
             if profiles.isEmpty {
                 modelContext.insert(UserProfile())

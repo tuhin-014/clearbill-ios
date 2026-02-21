@@ -1,5 +1,6 @@
 import SwiftUI
 import SwiftData
+import Charts
 
 struct SavingsDashboardView: View {
     @Query(sort: \SavingsEntry.date, order: .reverse) private var entries: [SavingsEntry]
@@ -18,10 +19,29 @@ struct SavingsDashboardView: View {
     private var negotiationSavings: Double { entries.filter { $0.savingsType == .negotiation }.reduce(0) { $0 + $1.savingsAmount } }
     private var charitySavings: Double { entries.filter { $0.savingsType == .charityCare }.reduce(0) { $0 + $1.savingsAmount } }
 
+    // M7: Monthly savings data
+    private var monthlySavings: [(month: String, amount: Double)] {
+        let formatter = DateFormatter()
+        formatter.dateFormat = "MMM yy"
+        var grouped: [String: Double] = [:]
+        var monthDates: [String: Date] = [:]
+        for entry in entries {
+            let key = formatter.string(from: entry.date)
+            grouped[key, default: 0] += entry.savingsAmount
+            monthDates[key] = entry.date
+        }
+        return grouped.sorted { (monthDates[$0.key] ?? .distantPast) < (monthDates[$1.key] ?? .distantPast) }
+            .map { (month: $0.key, amount: $0.value) }
+    }
+
     var body: some View {
         ScrollView {
             VStack(spacing: 16) {
                 heroCard
+                // M7: Monthly savings chart
+                if !monthlySavings.isEmpty {
+                    monthlySavingsChart
+                }
                 breakdownSection
                 milestoneSection
                 savingsLog
@@ -47,6 +67,36 @@ struct SavingsDashboardView: View {
         .padding(24)
         .background(ClearBillTheme.greenGradient)
         .clipShape(RoundedRectangle(cornerRadius: 16))
+    }
+
+    // M7: Monthly savings chart view
+    private var monthlySavingsChart: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Monthly Savings").font(.headline)
+            Chart(monthlySavings, id: \.month) { item in
+                BarMark(
+                    x: .value("Month", item.month),
+                    y: .value("Savings", item.amount)
+                )
+                .foregroundStyle(ClearBillTheme.savingsGreen.gradient)
+                .cornerRadius(4)
+            }
+            .frame(height: 200)
+            .chartYAxis {
+                AxisMarks(position: .leading) { value in
+                    AxisValueLabel {
+                        if let v = value.as(Double.self) {
+                            Text("$\(String(format: "%.0f", v))")
+                                .font(.caption2)
+                        }
+                    }
+                }
+            }
+        }
+        .padding()
+        .background(Color(.systemBackground))
+        .clipShape(RoundedRectangle(cornerRadius: 12))
+        .shadow(color: .black.opacity(0.05), radius: 4)
     }
 
     private var breakdownSection: some View {

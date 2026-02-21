@@ -10,17 +10,35 @@ struct OnboardingView: View {
     @State private var deductible = ""
     @State private var oopMax = ""
     @State private var coinsurance = "20"
+    @State private var showSkipToast = false
     let onComplete: () -> Void
 
     var body: some View {
-        TabView(selection: $currentPage) {
-            welcomePage.tag(0)
-            howItWorksPage.tag(1)
-            insurancePage.tag(2)
-            readyPage.tag(3)
+        ZStack {
+            TabView(selection: $currentPage) {
+                welcomePage.tag(0)
+                howItWorksPage.tag(1)
+                insurancePage.tag(2)
+                readyPage.tag(3)
+            }
+            .tabViewStyle(.page(indexDisplayMode: .always))
+            .indexViewStyle(.page(backgroundDisplayMode: .always))
+
+            // m1: Skip toast
+            if showSkipToast {
+                VStack {
+                    Spacer()
+                    Text("You can add insurance info later in Settings")
+                        .font(.callout)
+                        .padding()
+                        .background(.ultraThinMaterial)
+                        .clipShape(RoundedRectangle(cornerRadius: 12))
+                        .padding(.bottom, 80)
+                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                }
+                .animation(.easeInOut, value: showSkipToast)
+            }
         }
-        .tabViewStyle(.page(indexDisplayMode: .always))
-        .indexViewStyle(.page(backgroundDisplayMode: .always))
     }
 
     private var welcomePage: some View {
@@ -126,8 +144,15 @@ struct OnboardingView: View {
                     .tint(ClearBillTheme.trustTeal)
                     .controlSize(.large)
 
-                Button("Skip for now") { currentPage = 3 }
-                    .foregroundStyle(.secondary)
+                Button("Skip for now") {
+                    // m1: Visual feedback on skip
+                    withAnimation { showSkipToast = true }
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
+                        withAnimation { showSkipToast = false }
+                    }
+                    currentPage = 3
+                }
+                .foregroundStyle(.secondary)
             }
             .padding()
         }
@@ -156,6 +181,10 @@ struct OnboardingView: View {
             Spacer().frame(height: 40)
         }
         .padding()
+        .onAppear {
+            // M1: Save insurance info when user swipes to completion page
+            saveInsuranceInfo()
+        }
     }
 
     private func saveInsuranceInfo() {

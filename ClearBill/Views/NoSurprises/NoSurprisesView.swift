@@ -13,9 +13,9 @@ struct NoSurprisesView: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 20) {
-                if step <= 5 {
+                if step <= 6 {
                     questionnaireView
-                } else {
+                } else if step >= 7 {
                     resultsView
                 }
                 educationSection
@@ -29,7 +29,7 @@ struct NoSurprisesView: View {
     @ViewBuilder
     private var questionnaireView: some View {
         VStack(spacing: 16) {
-            ProgressView(value: Double(step), total: 5)
+            ProgressView(value: Double(step), total: 6)
                 .tint(ClearBillTheme.trustTeal)
 
             switch step {
@@ -42,7 +42,14 @@ struct NoSurprisesView: View {
                 if insuranceType == "Uninsured / Self-pay" {
                     questionCard(title: "Were you given a Good Faith Estimate?", options: ["Yes", "No", "Didn't know about this"], selection: $receivedGFE, next: 6)
                 } else {
-                    Color.clear.onAppear { step = 6 }
+                    Color.clear.onAppear { step = 7 }
+                }
+            // m5: Q7 - bill over GFE by $400+
+            case 6:
+                if receivedGFE == "Yes" {
+                    questionCard(title: "Is your bill more than $400 over the Good Faith Estimate?", options: ["Yes", "No", "Not sure"], selection: $billOverGFE, next: 7)
+                } else {
+                    Color.clear.onAppear { step = 7 }
                 }
             default: EmptyView()
             }
@@ -118,6 +125,13 @@ struct NoSurprisesView: View {
         if isUninsured {
             if receivedGFE == "No" || receivedGFE == "Didn't know about this" {
                 return NSAResult(icon: "✅", title: "You Have Good Faith Estimate Rights!", detail: "As an uninsured patient, providers MUST give you a cost estimate before treatment. If your bill is $400+ over the estimate, you can dispute it.", nextSteps: ["Request a Good Faith Estimate for your service", "If bill exceeds estimate by $400+, initiate Patient-Provider Dispute Resolution", "Contact CMS at 1-800-985-3059"])
+            }
+            // m5: Bill over GFE by $400+
+            if billOverGFE == "Yes" {
+                return NSAResult(icon: "✅", title: "You Can Dispute This Bill!", detail: "Your bill exceeds the Good Faith Estimate by more than $400. You have the right to initiate the Patient-Provider Dispute Resolution process.", nextSteps: ["Gather your Good Faith Estimate and final bill", "File a dispute within 120 days of the bill", "Contact CMS at 1-800-985-3059 or visit cms.gov/nosurprises", "A third-party arbiter will review your case"])
+            }
+            if billOverGFE == "No" {
+                return NSAResult(icon: "ℹ️", title: "Bill Within Estimate Range", detail: "Your bill is within $400 of the Good Faith Estimate. The formal dispute process requires a $400+ difference, but you can still negotiate directly.", nextSteps: ["Contact the provider's billing department to discuss the charges", "Ask for an itemized bill to verify all charges", "Consider using ClearBill's error checker"])
             }
         }
 

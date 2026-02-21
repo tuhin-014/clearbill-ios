@@ -39,6 +39,7 @@ struct AddBillView: View {
     @State private var showErrorChecker = false
     @State private var savedBill: Bill?
 
+    @State private var showCPTInfo = false
     let availableTags = ["ER visit", "Surgery", "Lab work", "Imaging", "Preventive", "Maternity", "Mental health", "Other"]
 
     var body: some View {
@@ -109,8 +110,29 @@ struct AddBillView: View {
 
     private var lineItemsSection: some View {
         Section {
-            Text("Add line items for more accurate error checking")
-                .font(.caption).foregroundStyle(.secondary)
+            HStack {
+                Text("Add line items for more accurate error checking")
+                    .font(.caption).foregroundStyle(.secondary)
+                Spacer()
+                // m3: CPT code tooltip
+                Button { showCPTInfo = true } label: {
+                    Image(systemName: "questionmark.circle")
+                        .foregroundStyle(ClearBillTheme.trustTeal)
+                }
+                .popover(isPresented: $showCPTInfo) {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("Where do I find CPT codes?").font(.headline)
+                        Text("CPT codes are 5-digit numbers found on your itemized bill or Explanation of Benefits (EOB). They identify specific medical procedures.")
+                        Text("• Look for columns labeled \"CPT\", \"HCPCS\", or \"Procedure Code\"")
+                        Text("• Call your provider's billing department and ask for an itemized bill with CPT codes")
+                        Text("• Your EOB from insurance will also list them")
+                    }
+                    .font(.callout)
+                    .padding()
+                    .frame(maxWidth: 320)
+                    .presentationCompactAdaptation(.popover)
+                }
+            }
             ForEach($lineItems) { $item in
                 LineItemEditRow(item: $item, onDelete: {
                     lineItems.removeAll { $0.id == item.id }
@@ -199,6 +221,21 @@ struct AddBillView: View {
             item.totalCharge = Double(draft.quantity) * (Double(draft.unitCharge) ?? 0)
             item.bill = bill
             modelContext.insert(item)
+        }
+
+        // M8: Schedule notifications for due date
+        if let due = bill.dueDate {
+            // c1: Request notification permission on first bill save with due date
+            NotificationService.requestPermission()
+            for daysBefore in [30, 14, 7, 3, 1] {
+                NotificationService.scheduleBillReminder(
+                    billId: bill.id,
+                    providerName: bill.providerName,
+                    amount: bill.patientResponsibility,
+                    dueDate: due,
+                    daysBefore: daysBefore
+                )
+            }
         }
 
         if andCheck {

@@ -14,13 +14,14 @@ struct FairPriceLookupView: View {
         ScrollView {
             VStack(spacing: 16) {
                 searchSection
-                if let bill, !comparisons.isEmpty {
+                if bill != nil, !comparisons.isEmpty {
                     billComparisonSection
                 }
                 if !searchResults.isEmpty {
                     searchResultsSection
                 }
             }
+                coverageDisclaimer
             .padding()
         }
         .navigationTitle("Fair Price Lookup")
@@ -64,6 +65,20 @@ struct FairPriceLookupView: View {
                 PriceComparisonCard(comparison: comp)
             }
         }
+    }
+
+    // M4: Coverage disclaimer
+    private var coverageDisclaimer: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "info.circle")
+                .foregroundStyle(ClearBillTheme.warningAmber)
+            Text("Fair price data currently covers common procedures. Coverage is expanding — more procedures are added regularly.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+        .padding()
+        .background(ClearBillTheme.warmGold.opacity(0.1))
+        .clipShape(RoundedRectangle(cornerRadius: 10))
     }
 
     private var searchResultsSection: some View {

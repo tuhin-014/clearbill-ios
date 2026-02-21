@@ -2,7 +2,37 @@ import SwiftUI
 
 struct EducationView: View {
     @State private var searchText = ""
-    @State private var bookmarked: Set<Int> = []
+    // M6: Persist bookmarks via @AppStorage
+    @AppStorage("educationBookmarks") private var bookmarkedData: String = "[]"
+    // m6: Helpful feedback storage
+    @AppStorage("educationHelpful") private var helpfulData: String = "{}"
+
+    private var bookmarked: Set<Int> {
+        get {
+            let ids = (try? JSONDecoder().decode([Int].self, from: Data(bookmarkedData.utf8))) ?? []
+            return Set(ids)
+        }
+    }
+
+    private func toggleBookmark(_ id: Int) {
+        var set = bookmarked
+        if set.contains(id) { set.remove(id) } else { set.insert(id) }
+        if let data = try? JSONEncoder().encode(Array(set)), let str = String(data: data, encoding: .utf8) {
+            bookmarkedData = str
+        }
+    }
+
+    private var helpfulMap: [Int: Bool] {
+        (try? JSONDecoder().decode([Int: Bool].self, from: Data(helpfulData.utf8))) ?? [:]
+    }
+
+    private func setHelpful(_ id: Int, _ value: Bool) {
+        var map = helpfulMap
+        map[id] = value
+        if let data = try? JSONEncoder().encode(map), let str = String(data: data, encoding: .utf8) {
+            helpfulData = str
+        }
+    }
 
     private var filteredCards: [EducationCard] {
         if searchText.isEmpty { return EducationData.cards }
@@ -18,10 +48,13 @@ struct EducationView: View {
                     .padding(.horizontal)
 
                 ForEach(filteredCards) { card in
-                    EducationCardView(card: card, isBookmarked: bookmarked.contains(card.id)) {
-                        if bookmarked.contains(card.id) { bookmarked.remove(card.id) }
-                        else { bookmarked.insert(card.id) }
-                    }
+                    EducationCardView(
+                        card: card,
+                        isBookmarked: bookmarked.contains(card.id),
+                        helpfulVote: helpfulMap[card.id],
+                        onBookmark: { toggleBookmark(card.id) },
+                        onHelpful: { setHelpful(card.id, $0) }
+                    )
                 }
             }
             .padding(.vertical)
@@ -33,7 +66,9 @@ struct EducationView: View {
 struct EducationCardView: View {
     let card: EducationCard
     let isBookmarked: Bool
+    let helpfulVote: Bool?
     let onBookmark: () -> Void
+    let onHelpful: (Bool) -> Void
     @State private var isExpanded = false
 
     var body: some View {
@@ -63,9 +98,22 @@ struct EducationCardView: View {
             .foregroundStyle(ClearBillTheme.trustTeal)
 
             if isExpanded {
-                ShareLink(item: "\(card.title)\n\n\(card.content)\n\n— ClearBill") {
-                    Label("Share this tip", systemImage: "square.and.arrow.up")
-                        .font(.caption)
+                // m6: Was this helpful?
+                HStack(spacing: 16) {
+                    Text("Was this helpful?").font(.caption).foregroundStyle(.secondary)
+                    Button { onHelpful(true) } label: {
+                        Image(systemName: helpfulVote == true ? "hand.thumbsup.fill" : "hand.thumbsup")
+                            .foregroundStyle(helpfulVote == true ? ClearBillTheme.savingsGreen : ClearBillTheme.slateGray)
+                    }
+                    Button { onHelpful(false) } label: {
+                        Image(systemName: helpfulVote == false ? "hand.thumbsdown.fill" : "hand.thumbsdown")
+                            .foregroundStyle(helpfulVote == false ? ClearBillTheme.alertCoral : ClearBillTheme.slateGray)
+                    }
+                    Spacer()
+                    ShareLink(item: "\(card.title)\n\n\(card.content)\n\n— ClearBill") {
+                        Label("Share this tip", systemImage: "square.and.arrow.up")
+                            .font(.caption)
+                    }
                 }
             }
         }

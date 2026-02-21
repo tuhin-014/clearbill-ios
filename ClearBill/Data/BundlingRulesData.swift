@@ -9,7 +9,7 @@ struct BundlingRule {
 
 struct BundlingRulesData {
     static let rules: [BundlingRule] = [
-        BundlingRule(separateCodes: ["99213", "99214"], bundledCode: "99214", description: "Cannot bill two E/M levels on the same date", savingsEstimate: 150),
+        BundlingRule(separateCodes: ["99213", "99214"], bundledCode: "99214", description: "Conflicting E/M levels — cannot bill both on same date", savingsEstimate: 150),
         BundlingRule(separateCodes: ["82374", "82435", "82565", "82947", "84132", "84295", "84520"], bundledCode: "80048", description: "Basic Metabolic Panel should be billed as a single panel, not individual tests", savingsEstimate: 200),
         BundlingRule(separateCodes: ["85025", "85027"], bundledCode: "85025", description: "CBC with and without differential should be billed as one test", savingsEstimate: 50),
         BundlingRule(separateCodes: ["80061", "82465", "83718", "84478"], bundledCode: "80061", description: "Lipid panel should be billed as a panel, not separate tests", savingsEstimate: 150),

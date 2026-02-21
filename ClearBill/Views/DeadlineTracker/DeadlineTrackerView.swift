@@ -72,6 +72,11 @@ struct DeadlineTrackerView: View {
                 }
                 .font(.caption).buttonStyle(.bordered).tint(ClearBillTheme.warningAmber)
             }
+
+            // m7: Per-bill reminder configuration
+            if let due = bill.dueDate {
+                ReminderConfigView(bill: bill, dueDate: due)
+            }
         }
         .padding()
         .background(Color(.systemBackground))
@@ -92,5 +97,59 @@ struct DeadlineTrackerView: View {
         .background(Color(.systemBackground))
         .clipShape(RoundedRectangle(cornerRadius: 12))
         .shadow(color: .black.opacity(0.05), radius: 4)
+    }
+}
+
+// m7: Reminder configuration per bill
+struct ReminderConfigView: View {
+    let bill: Bill
+    let dueDate: Date
+    @AppStorage private var reminders: String
+
+    init(bill: Bill, dueDate: Date) {
+        self.bill = bill
+        self.dueDate = dueDate
+        self._reminders = AppStorage(wrappedValue: "30,14,7,3,1", "reminders-\(bill.id.uuidString)")
+    }
+
+    private var enabledDays: Set<Int> {
+        Set(reminders.split(separator: ",").compactMap { Int($0) })
+    }
+
+    private func toggle(_ day: Int) {
+        var set = enabledDays
+        if set.contains(day) { set.remove(day) } else { set.insert(day) }
+        reminders = set.sorted(by: >).map(String.init).joined(separator: ",")
+        NotificationService.cancelNotifications(forBill: bill.id)
+        for d in set {
+            NotificationService.scheduleBillReminder(
+                billId: bill.id,
+                providerName: bill.providerName,
+                amount: bill.patientResponsibility,
+                dueDate: dueDate,
+                daysBefore: d
+            )
+        }
+    }
+
+    var body: some View {
+        DisclosureGroup("Reminders") {
+            HStack(spacing: 8) {
+                ForEach([30, 14, 7, 3, 1], id: \.self) { day in
+                    Button {
+                        toggle(day)
+                    } label: {
+                        Text("\(day)d")
+                            .font(.caption2.bold())
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 4)
+                            .background(enabledDays.contains(day) ? ClearBillTheme.trustTeal : Color(.systemGray5))
+                            .foregroundStyle(enabledDays.contains(day) ? .white : .primary)
+                            .clipShape(Capsule())
+                    }
+                }
+            }
+        }
+        .font(.caption)
     }
 }

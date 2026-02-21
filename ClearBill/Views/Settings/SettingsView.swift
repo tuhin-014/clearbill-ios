@@ -8,10 +8,35 @@ struct SettingsView: View {
     @Environment(\.modelContext) private var modelContext
     @State private var showDeleteConfirm = false
     @State private var deleteText = ""
-    @State private var showExportShare = false
-    @State private var exportData = ""
 
     private var profile: UserProfile? { profiles.first }
+
+    // m9: Export data
+    private var jsonExport: String {
+        var export: [[String: Any]] = []
+        for bill in bills {
+            export.append([
+                "provider": bill.providerName,
+                "totalBilled": bill.totalBilled,
+                "patientResponsibility": bill.patientResponsibility,
+                "serviceDate": bill.serviceDate.ISO8601Format(),
+                "status": bill.status.rawValue,
+            ])
+        }
+        if let data = try? JSONSerialization.data(withJSONObject: export, options: .prettyPrinted),
+           let str = String(data: data, encoding: .utf8) {
+            return str
+        }
+        return "[]"
+    }
+
+    private var csvExport: String {
+        var csv = "Provider,Total Billed,Patient Responsibility,Service Date,Status\n"
+        for bill in bills {
+            csv += "\"\(bill.providerName)\",\(bill.totalBilled),\(bill.patientResponsibility),\(bill.serviceDate.ISO8601Format()),\(bill.status.rawValue)\n"
+        }
+        return csv
+    }
 
     var body: some View {
         Form {
@@ -126,13 +151,16 @@ struct SettingsView: View {
         }
     }
 
+    // m9: Export with ShareLink + CSV option
     private var dataSection: some View {
         Section("💾 Data") {
-            Button("Export All Data (JSON)") { exportJSON() }
+            ShareLink("Export as JSON", item: jsonExport, preview: SharePreview("ClearBill Data (JSON)"))
+            ShareLink("Export as CSV", item: csvExport, preview: SharePreview("ClearBill Data (CSV)"))
             Button("Clear All Data", role: .destructive) { showDeleteConfirm = true }
         }
     }
 
+    // c3: Privacy policy link
     private var privacySection: some View {
         Section("🔒 Privacy") {
             Label("Your data never leaves this device", systemImage: "lock.shield")
@@ -140,6 +168,9 @@ struct SettingsView: View {
             Text("ClearBill collects no data. Everything stays on your device. We don't know who you are, what bills you have, or how much you save.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
+            Link(destination: URL(string: "https://vertexlabsolutions.com/clearbill/privacy")!) {
+                Label("Privacy Policy", systemImage: "doc.text")
+            }
         }
     }
 
@@ -152,24 +183,6 @@ struct SettingsView: View {
 
     private func numberField(_ label: String, value: Binding<String>) -> some View {
         HStack { Text("$"); TextField(label, text: value).keyboardType(.decimalPad) }
-    }
-
-    private func exportJSON() {
-        var export: [[String: Any]] = []
-        for bill in bills {
-            export.append([
-                "provider": bill.providerName,
-                "totalBilled": bill.totalBilled,
-                "patientResponsibility": bill.patientResponsibility,
-                "serviceDate": bill.serviceDate.ISO8601Format(),
-                "status": bill.status.rawValue,
-            ])
-        }
-        if let data = try? JSONSerialization.data(withJSONObject: export, options: .prettyPrinted),
-           let str = String(data: data, encoding: .utf8) {
-            exportData = str
-            UIPasteboard.general.string = str
-        }
     }
 
     private func clearAllData() {
